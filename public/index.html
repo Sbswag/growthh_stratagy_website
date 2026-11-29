@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Growth Center · Spectrum 2027</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">S</div>
+    <div>
+      <h1>Spectrum 2027 <span>Growth Center</span></h1>
+      <p id="sub">Loading…</p>
+    </div>
+  </div>
+  <nav id="tabs">
+    <button data-tab="dash" class="on">Dashboard</button>
+    <button data-tab="camp">Campaigns</button>
+    <button data-tab="tasks">Tasks <b id="taskBadge"></b></button>
+    <button data-tab="log">Log actuals</button>
+    <button data-tab="set">Settings</button>
+  </nav>
+  <button id="chatToggle" class="ai">✦ Ask the analyst</button>
+</header>
+
+<div class="shell">
+  <main id="main"></main>
+
+  <aside id="chat" class="chat">
+    <div class="chat-h">
+      <div><strong>✦ Growth Analyst</strong><small id="mode"></small></div>
+      <button id="chatClose" class="x">×</button>
+    </div>
+    <div id="msgs" class="msgs"></div>
+    <div id="chips" class="chips"></div>
+    <form id="chatForm" class="chat-f">
+      <input id="chatIn" autocomplete="off" placeholder="Ask about performance, budget, tasks…">
+      <button>Send</button>
+    </form>
+  </aside>
+</div>
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

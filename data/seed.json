@@ -1,0 +1,460 @@
+{
+ "festival": {
+  "name": "Spectrum 2027",
+  "city": "Bengaluru",
+  "campaignStart": "2026-11-09",
+  "start": "2027-02-12",
+  "end": "2027-02-14",
+  "weeksCompleted": 3,
+  "totalPlanWeeks": 14,
+  "targets": {
+   "base": 22000,
+   "stretch": 30000,
+   "lastEdition": 14000
+  },
+  "capacityUnique": 30000,
+  "overlap": 0.08,
+  "curveExponent": 1.3,
+  "budgetTotal": 900000,
+  "contingency": 30000
+ },
+ "facts": {
+  "bengaluruUrbanColleges": 1106,
+  "avgCollegeEnrolment": 413,
+  "source": "AISHE 2021-22 via The Hindu / Deccan Herald; avg enrolment is Karnataka-wide"
+ },
+ "campaigns": [
+  {
+   "id": "C8",
+   "name": "Returning attendee re-engage",
+   "strategy": 0,
+   "rank": 0,
+   "owner": "Sana",
+   "audience": "Last edition attendees",
+   "status": "planned",
+   "core": true,
+   "plan": {
+    "reach": 14000,
+    "regRate": 0.4,
+    "showRate": 0.62,
+    "startWeek": 4,
+    "endWeek": 13
+   },
+   "budget": 20000,
+   "nurtureEligible": true,
+   "stretch": {
+    "reach": 19600,
+    "regRate": 0.42,
+    "showRate": 0.62,
+    "budget": 20000
+   },
+   "notes": ""
+  },
+  {
+   "id": "C1",
+   "name": "Ambassadors - Engineering",
+   "strategy": 1,
+   "rank": 1,
+   "owner": "Riya",
+   "audience": "Engineering & tech students",
+   "status": "active",
+   "core": true,
+   "plan": {
+    "reach": 150000,
+    "regRate": 0.056,
+    "showRate": 0.55,
+    "startWeek": 1,
+    "endWeek": 13
+   },
+   "budget": 130000,
+   "nurtureEligible": true,
+   "stretch": {
+    "reach": 187500,
+    "regRate": 0.0616,
+    "showRate": 0.55,
+    "budget": 175500
+   },
+   "notes": ""
+  },
+  {
+   "id": "C2",
+   "name": "Ambassadors - Degree & Mgmt",
+   "strategy": 1,
+   "rank": 1,
+   "owner": "Aditi",
+   "audience": "Degree / mgmt / law students",
+   "status": "active",
+   "core": true,
+   "plan": {
+    "reach": 110000,
+    "regRate": 0.036,
+    "showRate": 0.5,
+    "startWeek": 2,
+    "endWeek": 13
+   },
+   "budget": 70000,
+   "nurtureEligible": true,
+   "stretch": {
+    "reach": 132000,
+    "regRate": 0.0414,
+    "showRate": 0.5,
+    "budget": 91000
+   },
+   "notes": ""
+  },
+  {
+   "id": "C3",
+   "name": "Squad Pass referral loop",
+   "strategy": 2,
+   "rank": 3,
+   "owner": "Karan",
+   "audience": "Existing registrants' friends",
+   "status": "planned",
+   "core": true,
+   "plan": {
+    "reach": 14000,
+    "regRate": 0.3,
+    "showRate": 0.64,
+    "startWeek": 5,
+    "endWeek": 13
+   },
+   "budget": 90000,
+   "nurtureEligible": true,
+   "stretch": {
+    "reach": 19600,
+    "regRate": 0.315,
+    "showRate": 0.66,
+    "budget": 108000
+   },
+   "notes": ""
+  },
+  {
+   "id": "C4",
+   "name": "Inter-college Qualifier Circuit",
+   "strategy": 3,
+   "rank": 2,
+   "owner": "Meera",
+   "audience": "Competitors + supporters",
+   "status": "active",
+   "core": true,
+   "plan": {
+    "reach": 90000,
+    "regRate": 0.07,
+    "showRate": 0.82,
+    "startWeek": 3,
+    "endWeek": 12
+   },
+   "budget": 220000,
+   "nurtureEligible": false,
+   "stretch": {
+    "reach": 121500,
+    "regRate": 0.0735,
+    "showRate": 0.82,
+    "budget": 297000
+   },
+   "notes": ""
+  },
+  {
+   "id": "C5",
+   "name": "Creator & meme-page collabs",
+   "strategy": 4,
+   "rank": 5,
+   "owner": "Arjun",
+   "audience": "Gen-Z social audience (city + non-city)",
+   "status": "active",
+   "core": false,
+   "plan": {
+    "reach": 800000,
+    "regRate": 0.008,
+    "showRate": 0.36,
+    "startWeek": 3,
+    "endWeek": 13
+   },
+   "budget": 160000,
+   "nurtureEligible": true,
+   "stretch": {
+    "reach": 1000000,
+    "regRate": 0.0096,
+    "showRate": 0.36,
+    "budget": 184000
+   },
+   "notes": "",
+   "evidence": {
+    "audienceInCityPct": 0.31,
+    "source": "simulated creator insights export"
+   }
+  },
+  {
+   "id": "C6",
+   "name": "Tech-park & alumni communities",
+   "strategy": 4,
+   "rank": 5,
+   "owner": "Sana",
+   "audience": "Young professionals & alumni",
+   "status": "planned",
+   "core": false,
+   "plan": {
+    "reach": 60000,
+    "regRate": 0.035,
+    "showRate": 0.45,
+    "startWeek": 6,
+    "endWeek": 13
+   },
+   "budget": 60000,
+   "nurtureEligible": true,
+   "stretch": {
+    "reach": 78000,
+    "regRate": 0.0392,
+    "showRate": 0.48,
+    "budget": 78000
+   },
+   "notes": ""
+  },
+  {
+   "id": "C9",
+   "name": "Paid social retargeting (pilot)",
+   "strategy": 0,
+   "rank": 0,
+   "owner": "Arjun",
+   "audience": "Lookalike / retarget",
+   "status": "active",
+   "core": false,
+   "plan": {
+    "reach": 400000,
+    "regRate": 0.003,
+    "showRate": 0.31,
+    "startWeek": 2,
+    "endWeek": 7
+   },
+   "budget": 70000,
+   "nurtureEligible": true,
+   "stretch": {
+    "reach": 0,
+    "regRate": 0.003,
+    "showRate": 0.31,
+    "budget": 0
+   },
+   "notes": ""
+  },
+  {
+   "id": "C7",
+   "name": "Show-up engine (WhatsApp nurture)",
+   "strategy": 5,
+   "rank": 4,
+   "owner": "Karan",
+   "audience": "All registrants",
+   "status": "planned",
+   "core": true,
+   "type": "enabler",
+   "plan": {
+    "reach": 0,
+    "regRate": 0,
+    "showRate": 0,
+    "startWeek": 10,
+    "endWeek": 14,
+    "upliftPts": 0.09
+   },
+   "budget": 50000,
+   "nurtureEligible": false,
+   "stretch": {
+    "reach": 0,
+    "regRate": 0,
+    "showRate": 0,
+    "budget": 70000,
+    "upliftPts": 0.13
+   },
+   "notes": "Enabler: lifts show-up of nurture-eligible registrations. Needs WhatsApp Business API approval (T5)."
+  }
+ ],
+ "weekly": [
+  {
+   "campaignId": "C1",
+   "week": 1,
+   "reach": 6000,
+   "registrations": 280,
+   "spend": 12000
+  },
+  {
+   "campaignId": "C1",
+   "week": 2,
+   "reach": 8500,
+   "registrations": 450,
+   "spend": 13000
+  },
+  {
+   "campaignId": "C1",
+   "week": 3,
+   "reach": 11500,
+   "registrations": 670,
+   "spend": 13000
+  },
+  {
+   "campaignId": "C2",
+   "week": 2,
+   "reach": 3800,
+   "registrations": 70,
+   "spend": 8000
+  },
+  {
+   "campaignId": "C2",
+   "week": 3,
+   "reach": 5800,
+   "registrations": 110,
+   "spend": 6000
+  },
+  {
+   "campaignId": "C4",
+   "week": 3,
+   "reach": 3900,
+   "registrations": 470,
+   "spend": 24000
+  },
+  {
+   "campaignId": "C5",
+   "week": 3,
+   "reach": 118000,
+   "registrations": 140,
+   "spend": 52000
+  },
+  {
+   "campaignId": "C9",
+   "week": 2,
+   "reach": 70000,
+   "registrations": 40,
+   "spend": 14000
+  },
+  {
+   "campaignId": "C9",
+   "week": 3,
+   "reach": 90000,
+   "registrations": 70,
+   "spend": 16000
+  }
+ ],
+ "historical": [
+  {
+   "channel": "Campus reps",
+   "reach": 70000,
+   "registrations": 3900,
+   "attendees": 2300,
+   "spend": 120000
+  },
+  {
+   "channel": "Instagram / creators",
+   "reach": 520000,
+   "registrations": 4100,
+   "attendees": 1500,
+   "spend": 180000
+  },
+  {
+   "channel": "College competitions",
+   "reach": null,
+   "registrations": 2900,
+   "attendees": 2500,
+   "spend": 150000
+  },
+  {
+   "channel": "Paid ads",
+   "reach": 300000,
+   "registrations": 800,
+   "attendees": 250,
+   "spend": 90000
+  },
+  {
+   "channel": "Walk-ins / organic",
+   "reach": null,
+   "registrations": 4600,
+   "attendees": 4000,
+   "spend": 0
+  },
+  {
+   "channel": "Returning / alumni",
+   "reach": null,
+   "registrations": 2300,
+   "attendees": 1400,
+   "spend": 10000
+  },
+  {
+   "channel": "Word of mouth / referral",
+   "reach": null,
+   "registrations": 2600,
+   "attendees": 2050,
+   "spend": 0
+  }
+ ],
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "Finalise qualifier calendar for events 4-12 with college clubs",
+   "campaignId": "C4",
+   "owner": "Meera",
+   "due": "2026-11-25",
+   "status": "in_progress",
+   "priority": "high"
+  },
+  {
+   "id": "T2",
+   "title": "Draft ambassador onboarding deck + referral-code sheet",
+   "campaignId": "C1",
+   "owner": "Riya",
+   "due": "2026-12-02",
+   "status": "in_progress",
+   "priority": "medium"
+  },
+  {
+   "id": "T3",
+   "title": "Build Squad Pass referral page (5-friend unlock)",
+   "campaignId": "C3",
+   "owner": "Karan",
+   "due": "2026-12-12",
+   "status": "todo",
+   "priority": "high"
+  },
+  {
+   "id": "T4",
+   "title": "Lock headliner reveal date and teaser calendar",
+   "campaignId": "C3",
+   "owner": "Karan",
+   "due": "2026-12-10",
+   "status": "todo",
+   "priority": "high"
+  },
+  {
+   "id": "T5",
+   "title": "Apply for WhatsApp Business API + approve 3 message templates",
+   "campaignId": "C7",
+   "owner": "Karan",
+   "due": "2026-12-15",
+   "status": "todo",
+   "priority": "high"
+  },
+  {
+   "id": "T6",
+   "title": "Export last-edition attendee list (consent-cleaned) for re-engagement",
+   "campaignId": "C8",
+   "owner": "Sana",
+   "due": "2026-12-18",
+   "status": "todo",
+   "priority": "medium"
+  },
+  {
+   "id": "T7",
+   "title": "Shortlist 6 tech-park / alumni community partners",
+   "campaignId": "C6",
+   "owner": "Sana",
+   "due": "2026-12-20",
+   "status": "todo",
+   "priority": "medium"
+  },
+  {
+   "id": "T8",
+   "title": "Set up UTM + referral-code tracking on registration page",
+   "campaignId": null,
+   "owner": "Arjun",
+   "due": "2026-11-27",
+   "status": "done",
+   "priority": "high"
+  }
+ ],
+ "activity": []
+}
