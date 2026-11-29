@@ -106,7 +106,7 @@ Environment: `PORT`, `DATA_DIR` (where `db.json` lives), `GEMINI_API_KEY`, `GEMI
 
 **Deploy:**
 * **Persistent Node host (Render, Railway, Fly):** set `DATA_DIR` to a mounted disk path so `db.json` survives restarts.
-* **Vercel:** includes `api/index.js` + `vercel.json` so the app deploys directly. Because Vercel's serverless filesystem is read-only/ephemeral, `server.js` automatically falls back to `/tmp` (note: state resets on cold starts unless you swap `loadDb`/`save` in `server.js` for a persistent store such as [Supabase](https://supabase.com/)).
+* **Vercel:** includes `api/[...route].js` + `vercel.json` so the app deploys directly. Because Vercel's serverless filesystem is read-only/ephemeral, `server.js` automatically falls back to `/tmp` (note: state resets on cold starts unless you swap `loadDb`/`save` in `server.js` for a persistent store such as [Supabase](https://supabase.com/)).
 
 ## 7. Tools, plans, sources — reused, modified, verified
 
@@ -128,7 +128,7 @@ Environment: `PORT`, `DATA_DIR` (where `db.json` lives), `GEMINI_API_KEY`, `GEMI
 
 ### What was reused, modified, and verified
 * **Reused:** Built from scratch without third-party UI templates, CSS frameworks, or charting libraries; reused Node.js/Python standard libraries and public AISHE benchmarks.
-* **Modified:** Added atomic budget reallocation (`POST /api/reallocation/apply` with `freezeAppliedWeek` guard so frozen campaigns are not repeatedly halved in the same week), direct UI proposal confirmation after recommendation replies, automatic `.env` loading, read-only filesystem fallback (`os.tmpdir()`), and Vercel serverless routing (`api/index.js`, `vercel.json`).
+* **Modified:** Added atomic budget reallocation (`POST /api/reallocation/apply` with `freezeAppliedWeek` guard so frozen campaigns are not repeatedly halved in the same week), direct UI proposal confirmation after recommendation replies, automatic `.env` loading, read-only filesystem fallback (`os.tmpdir()`), and Vercel serverless routing (`api/[...route].js`, `vercel.json`).
 * **Verified:** Verified `analysis/model.py` base (`22,461`) and stretch (`33,341` uncapped) attendee totals; ran `npm test` (`tests/chat_test.js` and `tests/api_test.js`) covering overview/funnel/reallocation math, task persistence, direct confirmation flow, unanswerable refusal, and in-process HTTP route checks.
 
 ## 8. Known limitations

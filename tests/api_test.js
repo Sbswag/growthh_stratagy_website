@@ -71,9 +71,9 @@ function invoke(handler, method, url, body) {
   const reset = await invoke(handler, 'POST', '/api/reset', {});
   assert.strictEqual(reset.status, 200);
 
-  // 4. Vercel api/index.js rewrite adapter check
-  const vercelHandler = require('../api/index');
-  const vh = await invoke(vercelHandler, 'GET', '/api/index.js?__path=overview');
+  // 4. Vercel api/[...route].js catch-all adapter check
+  const vercelHandler = require('../api/[...route]');
+  const vh = await invoke(vercelHandler, 'GET', '/api/overview');
   assert.strictEqual(vh.status, 200);
   assert.strictEqual(JSON.parse(vh.body).weeksCompleted, 3);
   console.log('ALL API & ANALYTICS TESTS PASSED');
