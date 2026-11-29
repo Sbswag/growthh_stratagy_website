@@ -5,7 +5,7 @@ Submission for the RISA Growth APM assignment. Three parts:
 | Deliverable | Where |
 |---|---|
 | 3-slide strategy PDF | `deliverables/Growth_Strategy_3_Slides.pdf` (rebuild: `NAME="Your Name" python3 analysis/build_slides.py`) |
-| Working product (dashboard + campaign/task manager + embedded AI analyst) | this repo — `node server.js` → http://localhost:3000 |
+| Working product (dashboard + campaign/task manager + embedded AI analyst) | **Live demo:** https://growth-center-xi.vercel.app · local: `node server.js` → http://localhost:3000 |
 | This README | research, assumptions, calculations, framework, setup, limitations |
 
 > **Read this first — data honesty.** The PDF links the "Attendee Growth Dataset" but the file itself was not included in the text I worked from. I therefore built a **simulated stand-in** with the same shape (channel · reach · registrations · attendees · spend) in `data/seed.json → historical`, plus simulated weekly actuals, tasks and owners. Everything is labelled as such in the app and slides. **Swap in the real dataset** by replacing `historical` (and, if it has campaign data, `campaigns`/`weekly`) in `data/seed.json`, then `POST /api/reset` (or delete `data/db.json`). Nothing else changes: every answer is computed from the live DB.
@@ -106,7 +106,7 @@ Environment: `PORT`, `DATA_DIR` (where `db.json` lives), `GEMINI_API_KEY`, `GEMI
 
 **Deploy:**
 * **Persistent Node host (Render, Railway, Fly):** set `DATA_DIR` to a mounted disk path so `db.json` survives restarts.
-* **Vercel:** includes `api/[...route].js` + `vercel.json` so the app deploys directly. Because Vercel's serverless filesystem is read-only/ephemeral, `server.js` automatically falls back to `/tmp` (note: state resets on cold starts unless you swap `loadDb`/`save` in `server.js` for a persistent store such as [Supabase](https://supabase.com/)).
+* **Vercel:** live at **https://growth-center-xi.vercel.app** via `api/[...route].js` + `vercel.json`. Because Vercel's serverless filesystem is read-only/ephemeral, `server.js` automatically falls back to `/tmp` (note: state resets on cold starts unless you swap `loadDb`/`save` in `server.js` for a persistent store such as [Supabase](https://supabase.com/)).
 
 ## 7. Tools, plans, sources — reused, modified, verified
 
@@ -119,6 +119,7 @@ Environment: `PORT`, `DATA_DIR` (where `db.json` lives), `GEMINI_API_KEY`, `GEMI
 | Google AI Studio / Gemini API | Free tier (optional) | [aistudio.google.com](https://aistudio.google.com/) | Optional `gemini-2.5-flash` function-calling mode for the analyst |
 | Headless Chrome / Chromium | Free | [chromium.org](https://www.chromium.org/) | HTML → 3-slide PDF export (`deliverables/Growth_Strategy_3_Slides.pdf`) |
 | VS Code & GitHub | Free tier | [code.visualstudio.com](https://code.visualstudio.com/) · [github.com](https://github.com/) | Code editor and version control |
+| Vercel | Hobby (Free tier) | [vercel.com](https://vercel.com/) | Production hosting for static frontend + Node.js API |
 | AI pair-programming (Claude, Antigravity) | Free / assistant-assisted | — | Initial drafting, bug fixes, test verification, documentation |
 
 ### Data sources linked
