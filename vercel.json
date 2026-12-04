@@ -4,5 +4,8 @@
     "api/[...route].js": {
       "includeFiles": "data/seed.json"
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" }
+  ]
 }

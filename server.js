@@ -22,6 +22,7 @@ const SEED_PATH = path.join(__dirname, 'data', 'seed.json');
 let DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 let DB_PATH = path.join(DATA_DIR, 'db.json');
 let memoryOnly = false;
+let ephemeral = !!process.env.VERCEL;
 
 function ensureWritableDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -34,6 +35,7 @@ function initStorage() {
   try {
     ensureWritableDir(DATA_DIR);
   } catch (err) {
+    ephemeral = true;
     const fallback = path.join(os.tmpdir(), 'spectrum-growth-center-data');
     try {
       ensureWritableDir(fallback);
@@ -49,30 +51,100 @@ function initStorage() {
 
 initStorage();
 
+function normalizeDb(d) {
+  if (!d || typeof d !== 'object') return null;
+  if (!d.festival || !Array.isArray(d.campaigns) || !Array.isArray(d.weekly) || !Array.isArray(d.tasks)) return null;
+  if (typeof d._rev !== 'number' || !Number.isFinite(d._rev)) d._rev = 0;
+  return d;
+}
+
+function loadSeed() {
+  return normalizeDb(JSON.parse(fs.readFileSync(SEED_PATH, 'utf8')));
+}
+
 function loadDb() {
-  if (memoryOnly) return JSON.parse(fs.readFileSync(SEED_PATH, 'utf8'));
+  if (memoryOnly) return loadSeed();
   if (!fs.existsSync(DB_PATH)) fs.writeFileSync(DB_PATH, fs.readFileSync(SEED_PATH));
-  return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));
+  return normalizeDb(JSON.parse(fs.readFileSync(DB_PATH, 'utf8'))) || loadSeed();
 }
 let db = loadDb();
-function save() {
+function save(bump = true) {
+  if (bump) db._rev = (db._rev || 0) + 1;
   if (memoryOnly) return;
   const tmp = DB_PATH + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db, null, 1));
   fs.renameSync(tmp, DB_PATH);
 }
+function maybeSyncSnapshot(snapshot) {
+  const valid = normalizeDb(snapshot);
+  if (!valid) return false;
+  if ((valid._rev || 0) > (db._rev || 0)) {
+    db = JSON.parse(JSON.stringify(valid));
+    save(false);
+    return true;
+  }
+  return false;
+}
 function log(text) { db.activity = db.activity || []; db.activity.push({ at: new Date().toISOString(), text }); db.activity = db.activity.slice(-200); }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-const readBody = req => new Promise((ok, no) => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e6) req.destroy(); }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { no(e); } }); });
+const readBody = req => {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') return Promise.resolve(req.body ? JSON.parse(req.body) : {});
+    if (Buffer.isBuffer(req.body)) return Promise.resolve(req.body.length ? JSON.parse(req.body.toString('utf8')) : {});
+    return Promise.resolve(req.body || {});
+  }
+  return new Promise((ok, no) => {
+    let b = '';
+    req.on('data', c => { b += c; if (b.length > 1e6) req.destroy(); });
+    req.on('error', no);
+    req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { no(e); } });
+  });
+};
 const num = (v, d = 0) => { const x = Number(v); return Number.isFinite(x) ? x : d; };
+
+function buildState() {
+  return { tasks: db.tasks, campaigns: db.campaigns, weekly: db.weekly, historical: db.historical, activity: (db.activity || []).slice(-30).reverse(), festival: db.festival, today: Chat.today(db), llm: !!process.env.GEMINI_API_KEY, ephemeral, rev: db._rev || 0 };
+}
+function buildBootstrap() {
+  return {
+    overview: { ...A.overview(db), today: Chat.today(db) },
+    state: buildState(),
+    reallocation: A.recommendReallocation(db),
+    ephemeral,
+    snapshot: ephemeral ? db : undefined,
+  };
+}
 
 async function api(req, res, url) {
   const m = req.method, p = url.pathname;
-  if (m === 'GET' && p === '/api/health') return send(res, 200, { ok: true, llm: !!process.env.GEMINI_API_KEY, storage: memoryOnly ? 'memory' : DB_PATH });
+  if (m === 'GET' && p === '/api/health') return send(res, 200, { ok: true, llm: !!process.env.GEMINI_API_KEY, storage: memoryOnly ? 'memory' : DB_PATH, ephemeral });
+  if ((m === 'GET' || m === 'POST') && p === '/api/bootstrap') {
+    if (m === 'POST') {
+      const b = await readBody(req);
+      maybeSyncSnapshot(b.snapshot);
+    }
+    return send(res, 200, buildBootstrap());
+  }
+  if (m === 'POST' && p === '/api/action') {
+    const b = await readBody(req);
+    const method = String(b.method || '').toUpperCase();
+    const targetPath = String(b.path || '');
+    if (!['POST', 'PATCH', 'DELETE'].includes(method) || !targetPath.startsWith('/api/') || targetPath === '/api/action' || targetPath === '/api/bootstrap') {
+      return send(res, 400, { error: 'invalid action' });
+    }
+    maybeSyncSnapshot(b.snapshot);
+    let innerStatus = 200, innerBody = '{}';
+    const innerReq = { method, url: targetPath, headers: { 'content-type': 'application/json' }, body: b.body ?? {} };
+    const innerRes = { writeHead(code) { innerStatus = code; }, end(chunk) { innerBody = chunk ? String(chunk) : '{}'; } };
+    await api(innerReq, innerRes, new URL(targetPath, 'http://x'));
+    const parsed = JSON.parse(innerBody || '{}');
+    if (innerStatus >= 400) return send(res, innerStatus, parsed);
+    return send(res, innerStatus, { ...parsed, ...buildBootstrap() });
+  }
   if (m === 'GET' && p === '/api/overview') return send(res, 200, { ...A.overview(db), today: Chat.today(db) });
-  if (m === 'GET' && p === '/api/state') return send(res, 200, { tasks: db.tasks, campaigns: db.campaigns, weekly: db.weekly, historical: db.historical, activity: (db.activity || []).slice(-30).reverse(), festival: db.festival, today: Chat.today(db), llm: !!process.env.GEMINI_API_KEY });
+  if (m === 'GET' && p === '/api/state') return send(res, 200, buildState());
   if (m === 'GET' && p === '/api/reallocation') return send(res, 200, A.recommendReallocation(db));
   if (m === 'POST' && p === '/api/reallocation/apply') {
     const re = A.recommendReallocation(db);
@@ -92,7 +164,7 @@ async function api(req, res, url) {
     save();
     return send(res, 200, { ok: true, applied: re });
   }
-  if (m === 'POST' && p === '/api/reset') { if (!memoryOnly) fs.writeFileSync(DB_PATH, fs.readFileSync(SEED_PATH)); db = loadDb(); Chat.sessions.clear(); return send(res, 200, { ok: true }); }
+  if (m === 'POST' && p === '/api/reset') { if (!memoryOnly) fs.writeFileSync(DB_PATH, fs.readFileSync(SEED_PATH)); db = loadDb(); db._rev = 0; save(false); Chat.sessions.clear(); return send(res, 200, { ok: true }); }
 
   if (m === 'POST' && p === '/api/weekly') { // log (or overwrite) a week of actuals for a campaign
     const b = await readBody(req);
@@ -142,9 +214,10 @@ async function api(req, res, url) {
   if (m === 'POST' && p === '/api/chat') {
     const b = await readBody(req);
     if (!b.message || !String(b.message).trim()) return send(res, 400, { error: 'message required' });
-    const r = await Chat.handleChat(db, { message: String(b.message).slice(0, 1000), history: b.history, sessionId: b.sessionId || 'default' });
+    maybeSyncSnapshot(b.snapshot);
+    const r = await Chat.handleChat(db, { message: String(b.message).slice(0, 1000), history: b.history, sessionId: b.sessionId || 'default', sessionState: b.sessionState });
     if (r.changed) save();
-    return send(res, 200, r);
+    return send(res, 200, { ...r, ...(r.changed && ephemeral ? { snapshot: db } : {}) });
   }
   return send(res, 404, { error: 'no such endpoint' });
 }

@@ -76,5 +76,56 @@ function invoke(handler, method, url, body) {
   const vh = await invoke(vercelHandler, 'GET', '/api/overview');
   assert.strictEqual(vh.status, 200);
   assert.strictEqual(JSON.parse(vh.body).weeksCompleted, 3);
+  const vhRoute = await invoke(vercelHandler, 'GET', '/api/[...route]?route=overview');
+  assert.strictEqual(vhRoute.status, 200);
+  assert.strictEqual(JSON.parse(vhRoute.body).weeksCompleted, 3);
+
+  // 5. Atomic bootstrap / action & stateless chat session sync (Vercel multi-instance simulation)
+  const boot = await invoke(vercelHandler, 'GET', '/api/bootstrap');
+  assert.strictEqual(boot.status, 200);
+  const bootJson = JSON.parse(boot.body);
+  assert(bootJson.overview && bootJson.state && bootJson.reallocation);
+
+  const act1 = await invoke(vercelHandler, 'POST', '/api/action', {
+    method: 'POST',
+    path: '/api/tasks',
+    body: { title: 'Verify serverless sync task', owner: 'Riya', priority: 'high' },
+  });
+  assert.strictEqual(act1.status, 200);
+  const act1Json = JSON.parse(act1.body);
+  const createdTask = act1Json.tasks[0];
+  assert(act1Json.state.tasks.some(t => t.id === createdTask.id));
+
+  // Simulate another serverless instance only having seed data, hydrated via snapshot on delete
+  const staleSnap = JSON.parse(JSON.stringify(act1Json.state));
+  const reset2 = await invoke(handler, 'POST', '/api/reset', {});
+  assert.strictEqual(reset2.status, 200);
+  const syncSeed = seed();
+  syncSeed.tasks = staleSnap.tasks;
+  syncSeed._rev = act1Json.state.rev;
+  const act2 = await invoke(vercelHandler, 'POST', '/api/action', {
+    method: 'DELETE',
+    path: '/api/tasks/' + createdTask.id,
+    snapshot: syncSeed,
+  });
+  assert.strictEqual(act2.status, 200);
+  assert(!JSON.parse(act2.body).state.tasks.some(t => t.id === createdTask.id));
+
+  // Simulate two different serverless instances for chat confirm via sessionState
+  const c1 = await invoke(vercelHandler, 'POST', '/api/chat', { message: 'What should we do next?', sessionId: 'vercel-s1' });
+  assert.strictEqual(c1.status, 200);
+  const c1Json = JSON.parse(c1.body);
+  assert(c1Json.sessionState && Array.isArray(c1Json.sessionState.pending) && c1Json.sessionState.pending.length > 0);
+  Chat.sessions.clear(); // wipe server memory as if hitting a new Vercel lambda
+  const c2 = await invoke(vercelHandler, 'POST', '/api/chat', {
+    message: 'confirm',
+    sessionId: 'vercel-s1',
+    sessionState: c1Json.sessionState,
+  });
+  assert.strictEqual(c2.status, 200);
+  const c2Json = JSON.parse(c2.body);
+  assert.strictEqual(c2Json.changed, true);
+  assert.strictEqual(c2Json.sessionState.pending, null);
+  await invoke(handler, 'POST', '/api/reset', {});
   console.log('ALL API & ANALYTICS TESTS PASSED');
 })();

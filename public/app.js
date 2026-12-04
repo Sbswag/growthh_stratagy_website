@@ -5,14 +5,50 @@ const inr = x => x === null || x === undefined ? '–' : (Math.abs(x) >= 100000 
 const pc = (x, d = 0) => x === null || x === undefined ? '–' : (x * 100).toFixed(d) + '%';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const OWNERS = ['Riya', 'Aditi', 'Karan', 'Meera', 'Arjun', 'Sana'];
-let OV = null, ST = null, TAB = ({ dash: 1, camp: 1, tasks: 1, log: 1, set: 1 })[location.hash.slice(1)] ? location.hash.slice(1) : 'dash', OPEN = new Set(), SID = 'web-' + Math.random().toString(36).slice(2), HIST = [];
+const DB_KEY = 'sgc_db_v1';
+let OV = null, ST = null, RE = null, EPHEMERAL = false, CHAT_STATE = null, TAB = ({ dash: 1, camp: 1, tasks: 1, log: 1, set: 1 })[location.hash.slice(1)] ? location.hash.slice(1) : 'dash', OPEN = new Set(), SID = 'web-' + Math.random().toString(36).slice(2), HIST = [];
+
+function getSavedSnapshot() {
+  try { const raw = localStorage.getItem(DB_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+function saveSnapshot(snap) {
+  try { if (snap) localStorage.setItem(DB_KEY, JSON.stringify(snap)); } catch {}
+}
+function clearSnapshot() {
+  try { localStorage.removeItem(DB_KEY); } catch {}
+}
 
 async function j(url, opt) {
   const r = await fetch(url, opt && { ...opt, headers: { 'content-type': 'application/json' }, body: opt.body && JSON.stringify(opt.body) });
-  const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status); return d;
+  const text = await r.text();
+  let d = {};
+  try { d = text ? JSON.parse(text) : {}; } catch { throw new Error(r.ok ? 'Invalid JSON response' : `HTTP ${r.status}`); }
+  if (!r.ok) throw new Error(d.error || r.status);
+  return d;
 }
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2200); }
-async function load() { [OV, ST] = await Promise.all([j('/api/overview'), j('/api/state')]); document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === TAB)); render(); }
+function applyBootstrap(d) {
+  OV = d.overview; ST = d.state; RE = d.reallocation; EPHEMERAL = !!d.ephemeral;
+  if (EPHEMERAL && d.snapshot) saveSnapshot(d.snapshot);
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === TAB));
+  render();
+}
+async function load() {
+  const snap = getSavedSnapshot();
+  const d = snap ? await j('/api/bootstrap', { method: 'POST', body: { snapshot: snap } }) : await j('/api/bootstrap');
+  applyBootstrap(d);
+}
+async function mutate(method, path, body) {
+  if (EPHEMERAL) {
+    const d = await j('/api/action', { method: 'POST', body: { method, path, body, snapshot: getSavedSnapshot() } });
+    if (path === '/api/reset') clearSnapshot();
+    applyBootstrap(d);
+    return d;
+  }
+  const d = await j(path, { method, body });
+  await load();
+  return d;
+}
 
 // ------------------------------------------------------------ shell
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; TAB = b.dataset.tab; history.replaceState(null, '', '#' + TAB); document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); render(); });
@@ -60,9 +96,9 @@ function trendSvg() {
 function pill(d) { return `<span class="pill ${d.replace(' ', '')}">${d}</span>`; }
 function paceBar(v) { if (v === null) return '<span class="mut">–</span>'; const c = v >= 1.1 ? '#1f9d6b' : v >= .85 ? '#5a4bd1' : v >= .5 ? '#d98a00' : '#d8453a'; return `<div class="bar"><i style="width:${Math.min(v, 1.5) / 1.5 * 100}%;background:${c}"></i></div><span class="small">${pc(v)}</span>`; }
 
-async function dash() {
+function dash() {
   const f = OV.funnel, g = OV.gaps, B = OV.budget, open = ST.tasks.filter(t => t.status !== 'done'), od = open.filter(t => t.due < ST.today);
-  const re = await j('/api/reallocation');
+  const re = RE || { pool: 0, from: [], allocations: [] };
   const act = OV.campaigns.filter(m => ['SCALE', 'CHANGE', 'STOP'].includes(m.decision));
   $('#main').innerHTML = `
   <div class="grid kpis">
@@ -89,8 +125,7 @@ async function dash() {
   bindRows();
   document.querySelectorAll('[data-mk]').forEach(b => b.onclick = () => taskFromDecision(b.dataset.mk));
   const ap = $('#applyRe'); if (ap) ap.onclick = async () => {
-    await j('/api/reallocation/apply', { method: 'POST' });
-    toast('Reallocation applied'); load();
+    try { await mutate('POST', '/api/reallocation/apply'); toast('Reallocation applied'); } catch (e) { toast(e.message); }
   };
 }
 function campTable() {
@@ -115,8 +150,10 @@ function bindRows() {
 async function taskFromDecision(id) {
   const m = OV.campaigns.find(c => c.id === id); const d = new Date(ST.today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 4);
   const verb = { SCALE: 'Scale', CHANGE: 'Fix', STOP: 'Pause', HOLD: 'Review', 'NOT STARTED': 'Launch' }[m.decision] || 'Review';
-  await j('/api/tasks', { method: 'POST', body: { title: `${verb} ${m.name}: ${m.reason}`.slice(0, 200), campaignId: m.id, owner: m.owner, due: d.toISOString().slice(0, 10), priority: m.decision === 'STOP' || m.decision === 'CHANGE' ? 'high' : 'medium' } });
-  toast('Task created'); load();
+  try {
+    await mutate('POST', '/api/tasks', { title: `${verb} ${m.name}: ${m.reason}`.slice(0, 200), campaignId: m.id, owner: m.owner, due: d.toISOString().slice(0, 10), priority: m.decision === 'STOP' || m.decision === 'CHANGE' ? 'high' : 'medium' });
+    toast('Task created');
+  } catch (e) { toast(e.message); }
 }
 
 // ------------------------------------------------------------ campaigns (editable)
@@ -132,7 +169,7 @@ function camp() {
     <td class="small mut">${c.plan.startWeek}–${c.plan.endWeek}</td></tr>`).join('') + `</tbody></table></div>`;
   document.querySelectorAll('[data-c]').forEach(el => el.onchange = async () => {
     const body = el.dataset.p ? { plan: { [el.dataset.p]: el.dataset.pct ? el.value / 100 : el.value } } : { [el.dataset.k]: el.value };
-    await j('/api/campaigns/' + el.dataset.c, { method: 'PATCH', body }); toast('Saved'); load();
+    try { await mutate('PATCH', '/api/campaigns/' + el.dataset.c, body); toast('Saved'); } catch (e) { toast(e.message); }
   });
 }
 
@@ -152,10 +189,10 @@ function tasks() {
     <td><select data-t="${t.id}" data-k="owner">${OWNERS.map(x => `<option ${t.owner === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
     <td class="${o ? 'over' : ''}"><input type="date" data-t="${t.id}" data-k="due" value="${t.due}">${o ? ' overdue' : ''}</td><td>${t.priority}</td>
     <td><select data-t="${t.id}" data-k="status">${['todo', 'in_progress', 'done'].map(x => `<option ${t.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td><td><button class="btn sm sec" data-del="${t.id}">✕</button></td></tr>`; }).join('') + `</tbody></table></div>`;
-  $('#tf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.campaignId = f.campaignId || null; await j('/api/tasks', { method: 'POST', body: f }); toast('Task added'); load(); };
+  $('#tf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.campaignId = f.campaignId || null; try { await mutate('POST', '/api/tasks', f); toast('Task added'); } catch (er) { toast(er.message); } };
   $('#fo').onchange = e => { window._fo = e.target.value; tasks(); }; $('#fs').onchange = e => { window._fs = e.target.value; tasks(); };
-  document.querySelectorAll('[data-t]').forEach(el => el.onchange = async () => { await j('/api/tasks/' + el.dataset.t, { method: 'PATCH', body: { [el.dataset.k]: el.value } }); toast('Saved'); load(); });
-  document.querySelectorAll('[data-del]').forEach(el => el.onclick = async () => { await j('/api/tasks/' + el.dataset.del, { method: 'DELETE' }); load(); });
+  document.querySelectorAll('[data-t]').forEach(el => el.onchange = async () => { try { await mutate('PATCH', '/api/tasks/' + el.dataset.t, { [el.dataset.k]: el.value }); toast('Saved'); } catch (e) { toast(e.message); } });
+  document.querySelectorAll('[data-del]').forEach(el => el.onclick = async () => { try { await mutate('DELETE', '/api/tasks/' + el.dataset.del); } catch (e) { toast(e.message); } });
 }
 
 // ------------------------------------------------------------ log actuals
@@ -168,7 +205,7 @@ function log() {
     [...ST.weekly].sort((a, b) => b.week - a.week || a.campaignId.localeCompare(b.campaignId)).map(w => `<tr><td>${w.campaignId}</td><td>W${w.week}</td><td class="small mut">${wk(w.week)}</td><td>${nf(w.reach)}</td><td>${nf(w.registrations)}</td><td>${pc(w.reach ? w.registrations / w.reach : null, 2)}</td><td>${inr(w.spend)}</td></tr>`).join('') + `</tbody></table></div>
   <h2>Last edition (reference data)</h2><div class="card" style="overflow:auto"><div class="note" style="margin-bottom:8px">Simulated stand-in for the provided dataset — swap <code>historical</code> in <code>data/seed.json</code> with the real file.</div><table><thead><tr><th>Channel</th><th>Reach</th><th>Registrations</th><th>Attendees</th><th>Show-up</th><th>₹/attendee</th></tr></thead><tbody>` +
     ST.historical.map(h => `<tr><td>${esc(h.channel)}</td><td>${nf(h.reach)}</td><td>${nf(h.registrations)}</td><td>${nf(h.attendees)}</td><td>${pc(h.attendees / h.registrations)}</td><td>${h.spend ? '₹' + nf(h.spend / h.attendees) : '–'}</td></tr>`).join('') + `</tbody></table></div>`;
-  $('#lf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); try { await j('/api/weekly', { method: 'POST', body: f }); toast('Week saved — analytics updated'); load(); } catch (er) { toast(er.message); } };
+  $('#lf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); try { await mutate('POST', '/api/weekly', f); toast('Week saved — analytics updated'); } catch (er) { toast(er.message); } };
 }
 function wk(w) { const s = new Date(ST.festival.campaignStart + 'T00:00:00Z'); s.setUTCDate(s.getUTCDate() + (w - 1) * 7); const e = new Date(s); e.setUTCDate(e.getUTCDate() + 6); const f = d => d.toISOString().slice(5, 10); return f(s) + ' → ' + f(e); }
 
@@ -181,8 +218,8 @@ function set() {
     <label>Venue unique ceiling<input type="number" name="capacityUnique" value="${f.capacityUnique}"></label><label>Channel overlap<input type="number" step="0.01" name="overlap" value="${f.overlap}" style="width:80px"></label>
     <button class="btn">Save</button> <button type="button" class="btn sec" id="reset">Reset demo data</button></form></div>
   <h2>Recent changes</h2><div class="card">${ST.activity.length ? ST.activity.map(a => `<div class="small"><span class="mut">${a.at.slice(0, 16).replace('T', ' ')}</span> ${esc(a.text)}</div>`).join('') : '<span class="mut">No changes yet.</span>'}</div>`;
-  $('#sf').onsubmit = async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); await j('/api/festival', { method: 'PATCH', body: { weeksCompleted: v.weeksCompleted, capacityUnique: v.capacityUnique, overlap: v.overlap, targets: { base: v.base, stretch: v.stretch } } }); toast('Saved'); load(); };
-  $('#reset').onclick = async () => { if (confirm('Reset all data to the original seed?')) { await j('/api/reset', { method: 'POST' }); toast('Reset'); load(); } };
+  $('#sf').onsubmit = async e => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); try { await mutate('PATCH', '/api/festival', { weeksCompleted: v.weeksCompleted, capacityUnique: v.capacityUnique, overlap: v.overlap, targets: { base: v.base, stretch: v.stretch } }); toast('Saved'); } catch (er) { toast(er.message); } };
+  $('#reset').onclick = async () => { if (confirm('Reset all data to the original seed?')) { try { await mutate('POST', '/api/reset'); toast('Reset'); } catch (er) { toast(er.message); } } };
 }
 
 // ------------------------------------------------------------ chat
@@ -192,10 +229,14 @@ async function say(text) {
   addMsg('u', esc(text)); HIST.push({ role: 'user', text });
   const wait = addMsg('a', '<span class="mut">analysing live data…</span>');
   try {
-    const r = await j('/api/chat', { method: 'POST', body: { message: text, sessionId: SID, history: HIST.slice(-8) } });
+    const body = { message: text, sessionId: SID, history: HIST.slice(-8), sessionState: CHAT_STATE };
+    if (EPHEMERAL) body.snapshot = getSavedSnapshot();
+    const r = await j('/api/chat', { method: 'POST', body });
     wait.remove(); HIST.push({ role: 'model', text: r.reply });
+    CHAT_STATE = r.sessionState || null;
+    if (EPHEMERAL && r.snapshot) saveSnapshot(r.snapshot);
     let ex = null;
-    if (r.proposal && r.proposal.length && /confirm/i.test(r.reply) || (r.proposal && r.proposal.length && r.mode === 'gemini')) {
+    if ((r.proposal && r.proposal.length && /confirm/i.test(r.reply)) || (r.proposal && r.proposal.length && r.mode === 'gemini')) {
       ex = document.createElement('div'); ex.className = 'prop';
       ex.innerHTML = `<button class="btn sm">Confirm & create ${r.proposal.length}</button><button class="btn sm sec">Cancel</button>`;
       const [ok, no] = ex.querySelectorAll('button');
@@ -209,4 +250,4 @@ $('#chatForm').onsubmit = e => { e.preventDefault(); const v = $('#chatIn').valu
 $('#chips').innerHTML = ['How are we doing overall?', 'Which campaign is underperforming?', 'Why is the creator campaign weak?', 'Move 30k from C9 to C4', 'What should we do next?', 'Which college converts best?'].map(q => `<button>${q}</button>`).join('');
 $('#chips').onclick = e => { if (e.target.tagName === 'BUTTON') say(e.target.textContent); };
 addMsg('a', 'I answer from this app’s live campaign data — funnel, pace, budget, tasks and last-edition history. I’ll say so when the data can’t support an answer, and I only create tasks after you confirm.');
-load();
+load().catch(e => { $('#sub').textContent = 'Failed to load data'; $('#main').innerHTML = `<div class="card"><b>Could not load Growth Center data:</b> ${esc(e.message)} <button class="btn sm" onclick="location.reload()">Retry</button></div>`; });
